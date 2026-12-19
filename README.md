@@ -1,28 +1,50 @@
-# Ayman.fr
-Bienvenue sur le dépôt officiel du site personnel Ayman.fr. Ce projet centralise mes activités, mes projets de développement et mon univers tech.
+# Antoine — Espace privé
 
-🚀 À propos du projet
-Ce site est une plateforme légère et moderne, conçue pour présenter mes réalisations et faciliter le contact. Il est hébergé via GitHub Pages.
+Site personnel avec un espace privé de stockage : dossiers et fichiers confidentiels enregistrés
+dans une base de données PostgreSQL, accessibles uniquement par mot de passe ou par lien secret.
 
-🛠 Technologies utilisées
-HTML5 : Structure du contenu.
+## Architecture
 
-Tailwind CSS : Pour le design moderne, réactif et épuré.
+```
+├── server/            # API Node.js (Express + PostgreSQL)
+│   ├── schema.sql     # Schéma de la base (dossiers, fichiers, sessions, réglages)
+│   └── src/
+│       ├── index.js   # Point d'entrée de l'API (port 8000)
+│       ├── db.js      # Pool PostgreSQL
+│       ├── auth.js    # Hachage mot de passe, sessions, cookies
+│       └── routes/    # auth.js (connexion/lien secret) + vault.js (dossiers/fichiers)
+└── web/               # Interface React + Vite (port 3000 via proxy /api)
+    └── src/
+        ├── pages/     # Home (public), Login, Vault (espace privé), SecretLink
+        └── components/
+```
 
-Font Awesome : Pour les icônes.
+## Fonctionnalités
 
-Tally : Pour la gestion des formulaires de contact.
+- **Accueil public** : page de présentation, bouton « Accès privé ».
+- **Mot de passe** : à la première utilisation, création du mot de passe (haché en scrypt).
+  Limitation des tentatives de connexion, sessions en cookie HttpOnly.
+- **Lien secret** : lien `/s/<jeton>` qui connecte directement à l'espace privé, régénérable
+  depuis les paramètres (l'ancien lien est alors invalidé).
+- **Dossiers** : création, sous-dossiers, renommage, suppression (contenu inclus).
+- **Fichiers** : envoi multiple (bouton ou glisser-déposer, 50 Mo max par fichier, 20 fichiers
+  par envoi), téléchargement, renommage, suppression. Le contenu est stocké dans la base
+  (colonne `BYTEA`), les métadonnées dans la table `files`.
 
-📂 Structure du dépôt
-Plaintext
-├── index.html    # Fichier source principal (page d'accueil)
-├── README.md     # Documentation du projet
-🌐 Déploiement
-Le site est déployé automatiquement via GitHub Pages. Vous pouvez le consulter à l'adresse suivante : https://antoinengn45-boopia.github.io/ayman.fr/
+## Lancer en local
 
-👤 Contact
-N'hésitez pas à me contacter via le formulaire présent sur le site ou via mes réseaux :
+```bash
+# Base de données
+docker run -d --name vault-db -e POSTGRES_USER=vault -e POSTGRES_PASSWORD=vault \
+  -e POSTGRES_DB=vault -p 5432:5432 postgres:16-alpine
+psql "postgres://vault:vault@localhost:5432/vault" -f server/schema.sql
 
-YouTube : @ayman-2.0tv
+# API
+cd server && npm install && DATABASE_URL=postgres://vault:vault@localhost:5432/vault npm run dev
 
-GitHub : antoinengn45-boopIA
+# Interface
+cd web && npm install && API_URL=http://localhost:8000 npm run dev
+```
+
+L'interface Vite tourne sur le port 5173 et redirige `/api` vers l'API (port 8000).
+En production, définir `DATABASE_URL` et servir `web/dist` derrière un reverse proxy `/api`.
